@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MEMO-Drive: Object-Level Perceptual Memory for Vision-Language-Action Driving</title>
+  <meta name="description" content="MEMO-Drive is a single-camera Vision-Language-Action driving policy with explicit 3D object-level perceptual memory, achieving 92.61 DS on Bench2Drive at 22.4 ms per control step.">
+  <style>
+    :root {
+      --text: #1f2328;
+      --muted: #57606a;
+      --accent: #0a66c2;
+      --accent-soft: #eef5fc;
+      --orange: #d97706;
+      --orange-soft: #fef5e7;
+      --green: #157f4e;
+      --green-soft: #ecfdf3;
+      --red: #c62828;
+      --red-soft: #fef2f2;
+      --border: #d8dee4;
+      --bg-soft: #f6f8fa;
+      --max-width: 920px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: #ffffff;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.62;
+      font-size: 17px;
+    }
+
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 20px;
+      overflow-x: visible;
+    }
+
+    /* ---- Top bar ---- */
+    .topbar {
+      padding: 16px 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+    }
+    .topbar a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .topbar a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    /* ---- Header ---- */
+    header {
+      padding: 36px 0 8px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 3.2vw, 2.2rem);
+      line-height: 1.24;
+      letter-spacing: -0.02em;
+      margin: 0 0 12px;
+    }
+
+    .affiliations {
+      color: var(--muted);
+      font-size: 1rem;
+      margin: 0 0 10px;
+    }
+    .affiliations a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .affiliations a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .authors {
+      font-size: 1.08rem;
+      margin: 0 0 6px;
+    }
+    .authors a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .authors a:hover {
+      text-decoration: underline;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 22px;
+    }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 32px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 0.94rem;
+      font-weight: 500;
+      border: 1px solid;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .btn:hover:not(.btn-disabled) {
+      background: var(--btn-hover, #eaeef2);
+      transform: translateY(-1px);
+    }
+    .btn-disabled {
+      opacity: 0.72;
+      cursor: default;
+    }
+    .btn-paper   { background: #faf3f3; color: #8a4a4a; border-color: #e8d4d4; --btn-hover: #f3e8e8; }
+    .btn-code    { background: #f4f5f6; color: #3d444d; border-color: #d8dee4; --btn-hover: #eaeef2; }
+    .btn-weights { background: #faf6ee; color: #7a6340; border-color: #e8dcc8; --btn-hover: #f2ebe0; }
+    .btn-video   { background: #e8f3ff; color: #0a66c2; border-color: #b8d8f8; --btn-hover: #d6e9ff; }
+    .btn-results { background: #eef7f1; color: #157f4e; border-color: #bfe3cc; --btn-hover: #dff1e5; }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      flex: 0 0 auto;
+    }
+
+    /* ---- Sections & Typography ---- */
+    section {
+      margin: 0 0 48px;
+    }
+
+    h2 {
+      font-size: 1.45rem;
+      margin: 0 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      letter-spacing: -0.015em;
+    }
+
+    h3 {
+      font-size: 1.12rem;
+      margin: 24px 0 10px;
+      color: var(--text);
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    figure {
+      margin: 0 0 12px;
+    }
+
+    figure img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      cursor: zoom-in;
+      transition: box-shadow 0.15s ease;
+    }
+
+    figure img:hover {
+      box-shadow: 0 6px 22px rgba(31, 35, 40, 0.08);
+    }
+
+    .figure-wide {
+      width: min(1080px, calc(100vw - 40px));
+      position: relative;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .figure-teaser {
+      width: min(1160px, calc(100vw - 40px));
+    }
+
+    figcaption {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 10px;
+      line-height: 1.55;
+    }
+
+    /* ---- Key Metrics Strip ---- */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 24px 0 8px;
+    }
+
+    .metric-card {
+      padding: 16px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      text-align: center;
+    }
+
+    .metric-val {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .metric-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 4px;
+    }
+
+    .metric-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ---- Demo / Video Panel ---- */
+    .demo-hint {
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+      margin: 0 0 12px;
+    }
+
+    .demo-panel {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(#fcfdfe, #f6f8fa);
+      padding: 18px;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-soft);
+      border-color: #b6c2cf;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .video-stage {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .video-stage video {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #f8fafc;
+    }
+
+    .case-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+
+    .case-desc {
+      flex: 1 1 420px;
+      font-size: 0.93rem;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .case-desc strong {
+      color: var(--text);
+    }
+
+    .score-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .pill-bad {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid #fecaca;
+    }
+
+    .pill-good {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid #bbf7d0;
+    }
+
+    .pill-info {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid #c7e0fb;
+    }
+
+    /* ---- Highlights ---- */
+    ul.highlights {
+      padding-left: 22px;
+      margin: 0;
+    }
+    ul.highlights li {
+      margin-bottom: 10px;
+    }
+
+    /* ---- Tables ---- */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin-bottom: 8px;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: 0 auto 8px;
+      font-size: 0.89rem;
+      width: 100%;
+    }
+
+    th, td {
+      padding: 7px 10px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--bg-soft);
+      border-bottom: 2px solid var(--border);
+      font-weight: 600;
+    }
+
+    tr.ours {
+      font-weight: 600;
+      background: #eef6ff;
+    }
+
+    tr.group-row td {
+      background: #fafbfc;
+      font-style: italic;
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .indent {
+      padding-left: 20px !important;
+    }
+
+    .delta-neg {
+      color: var(--red);
+    }
+
+    .table-note {
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      margin: 0 0 10px;
+      line-height: 1.5;
+    }
+
+    .two-col-tables {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .table-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 14px 12px;
+      background: #ffffff;
+    }
+
+    .table-card h3 {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+      text-align: center;
+    }
+
+    .results-pane {
+      display: none;
+    }
+
+    .results-pane.active {
+      display: block;
+    }
+
+    /* ---- BibTeX ---- */
+    .bibtex-wrap {
+      position: relative;
+    }
+
+    pre.bibtex {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-soft);
+      border-color: #b8d8f8;
+      color: var(--accent);
+    }
+
+    /* ---- Lightbox ---- */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(248, 250, 252, 0.86);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 24px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .lightbox-panel {
+      max-width: min(1320px, 95vw);
+      max-height: 92vh;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: default;
+    }
+
+    .lightbox-panel img {
+      max-width: 100%;
+      max-height: calc(86vh - 48px);
+      width: auto;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .lightbox-caption {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    /* ---- Footer ---- */
+    footer {
+      padding: 24px 0 42px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 820px) {
+      .metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .two-col-tables {
+        grid-template-columns: 1fr;
+      }
+      .figure-wide,
+      .figure-teaser {
+        width: 100%;
+        left: 0;
+        transform: none;
+      }
+    }
+
+    @media (max-width: 540px) {
+      body { font-size: 16px; }
+      header { padding-top: 24px; }
+      .demo-panel { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <a href="/">&larr; Yiqun Ning</a>
+    <a href="https://github.com/ZenoNing">GitHub</a>
+  </div>
+</div>
+
+<header class="container">
+  <h1>MEMO-Drive: Object-Level Perceptual Memory<br>for Vision-Language-Action Driving</h1>
+  <p class="authors">
+    <a href="https://zenoning.github.io/">Yiqun Ning</a><sup>1</sup>,&nbsp;
+    <a href="https://github.com/Shenao-code">Ao Shen</a><sup>1</sup>,&nbsp;
+    Evan Zhang<sup>2</sup>,&nbsp;
+    <a href="https://github.com/skyhehe123">Chenhang He</a><sup>1,&dagger;</sup>
+  </p>
+  <p class="affiliations">
+    <sup>1</sup>&nbsp;<a href="https://www.polyu.edu.hk/comp/">Department of Computing, The Hong Kong Polytechnic University, Hong Kong</a><br>
+    <sup>2</sup>&nbsp;The School of Control Science and Engineering, Shandong University, China
+  </p>
+  <p class="note"><sup>&dagger;</sup> Corresponding author &middot; {zeno.ning, ocean.shen}@connect.polyu.hk, chenhang.he@polyu.edu.hk</p>
+  <nav class="links" aria-label="Project links">
+    <span class="btn btn-paper btn-disabled" title="Paper link coming soon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L18.5 7H15zM8 13h8v1.5H8V13zm0 3.5h8V18H8v-1.5zm0-7h4V11H8V9.5z"/></svg>
+      Paper (Coming Soon)
+    </span>
+    <span class="btn btn-code btn-disabled" title="Code release coming soon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 2.9-.39c.98 0 1.97.13 2.9.39 2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.41-5.28 5.69.42.36.79 1.07.79 2.16 0 1.56-.01 2.81-.01 3.19 0 .31.21.67.8.56A10.51 10.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+      Code (Coming Soon)
+    </span>
+    <span class="btn btn-weights btn-disabled" title="Checkpoints coming soon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zm0 7.7L4.7 6.3 12 2.9l7.3 3.4L12 9.7zm-10 3.6l10 5 10-5v2.2l-10 5-10-5v-2.2zm0 4.5l10 5 10-5v2.2l-10 5-10-5v-2.2z"/></svg>
+      Weights (Coming Soon)
+    </span>
+    <a class="btn btn-video" href="#videos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      Closed-Loop Videos
+    </a>
+    <a class="btn btn-results" href="#results">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H4v-2zm2-4h3v3H6v-3zm5-5h3v8h-3v-8zm5-4h3v12h-3V6z"/></svg>
+      Benchmarks
+    </a>
+  </nav>
+</header>
+
+<main class="container">
+
+  <!-- Teaser -->
+  <section>
+    <figure class="figure-wide figure-teaser">
+      <img src="assets/teaser.png" data-zoom="Object memory keeps track of where a vehicle is now, even when it leaves view." alt="MEMO-Drive teaser comparing visual memory, recurrent action memory, and explicit object memory">
+      <figcaption>
+        <strong>Object memory keeps track of where a vehicle is now, even when it leaves view.</strong>
+        Past-frame visual memory increases token count while leaving object motion implicit, whereas recurrent action memory carries forward previous action tokens without dedicated per-agent states and risks action-imitation shortcuts.
+        MEMO-Drive instead maintains a compact, physically grounded memory of one token per tracked object, updated in the current ego frame with velocity, visibility, and observation age.
+        Although Car&nbsp;C appears ahead at &minus;2&thinsp;s and leaves the front camera's field of view, its token tracks it to 10&thinsp;m behind the ego vehicle and records 1.5&thinsp;s unseen.
+      </figcaption>
+    </figure>
+
+    <div class="metrics-strip">
+      <div class="metric-card">
+        <div class="metric-val">92.61</div>
+        <div class="metric-label">Bench2Drive DS</div>
+        <div class="metric-sub">#1 overall &middot; single front camera</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">80.80%</div>
+        <div class="metric-label">Multi-Ability Mean</div>
+        <div class="metric-sub">Give Way 90.0% &middot; Overtaking 86.7%</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">22.4 ms</div>
+        <div class="metric-label">Inference Latency</div>
+        <div class="metric-sub">33 FPS full agent &middot; 756M params</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">&le;32</div>
+        <div class="metric-label">Object Tokens</div>
+        <div class="metric-sub">+5.50 DS vs. 4-frame pixel history</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Abstract -->
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <p>
+      Vision-language-action (VLA) driving policies are mostly reactive: they act on the current frame or a short image history.
+      Yet driving decisions often require temporal information, such as a visible car's velocity or the state of a vehicle that has just become occluded.
+      We present <strong>MEMO-Drive</strong>, a VLA driving policy with object-level perceptual memory.
+      A streaming detector keeps implicit query memory across recent frames, and a track memory on top of it maintains an explicit state for every object.
+      The state is updated while the object is visible and extrapolated for a while after the object is occluded or leaves the field of view.
+      Each entry becomes one token encoding the object's pose, velocity, size, visibility, time since last observation, and track age.
+      Object tokens share the language-model context with image tokens and the navigation command, while a per-object relation head predicts <em>ignore</em>, <em>follow</em>, or <em>yield</em> to supervise memory use.
+      The memory module and the policy are trained in two stages, and training and deployment use the same detector and update rate to ensure a consistent memory error distribution.
+      With a single front camera, MEMO-Drive reaches a driving score of <strong>92.61</strong> and a success rate of <strong>76.36%</strong> on the 220 closed-loop routes of Bench2Drive.
+      Without retraining, it achieves harmonic-mean scores of <strong>86.6</strong> and <strong>68.7</strong> on Fail2Drive's in-distribution and generalization routes, and <strong>38 DS / 86% RC</strong> on Longest6&nbsp;v2.
+    </p>
+  </section>
+
+  <!-- Interactive Closed-Loop Videos -->
+  <section id="videos">
+    <h2>Closed-Loop Qualitative Comparisons</h2>
+    <p class="demo-hint">
+      Synchronized 20&thinsp;Hz closed-loop rollouts comparing the matched <strong>no-memory baseline</strong> (left) against <strong>MEMO-Drive</strong> (right) with live BEV object memory, relation predictions, and ego speed profiles &middot; switch scenarios below
+    </p>
+    <div class="demo-panel">
+      <div class="tab-row" id="videoTabs" role="tablist" aria-label="Closed-loop scenarios">
+        <button type="button" class="tab-btn active" data-case="0" role="tab" aria-selected="true">Case 1: Blind-Spot Lane Change</button>
+        <button type="button" class="tab-btn" data-case="1" role="tab" aria-selected="false">Case 2: Parked Obstacle Yielding</button>
+        <button type="button" class="tab-btn" data-case="2" role="tab" aria-selected="false">Case 3: Highway Hard Brake</button>
+      </div>
+
+      <div class="video-stage">
+        <video id="caseVideo" controls playsinline preload="metadata" poster="assets/videos/case1_poster.jpg">
+          <source id="caseVideoSrc" src="assets/videos/case1_route17563_lane_change.mp4" type="video/mp4">
+          Your browser does not support HTML5 video.
+        </video>
+      </div>
+
+      <div class="case-meta">
+        <p class="case-desc" id="caseDesc">
+          <strong>Sequential Lane Change (Route 17563):</strong> An overtaking SUV leaves the left edge of the front camera view. Without memory, the baseline initiates a left lane change and sideswipes the SUV at 7.9&thinsp;s. MEMO-Drive retains the SUV as an extrapolated track (&nu;&nbsp;=&nbsp;0, unseen 1.25&thinsp;s), assigns high <em>yield</em> probability (0.89), slows to let it pass, and completes the lane change cleanly.
+        </p>
+        <div class="score-pills" id="casePills">
+          <span class="pill pill-bad">Baseline: 60.0 DS (Collision)</span>
+          <span class="pill pill-good">MEMO-Drive: 100.0 DS (Safe)</span>
+        </div>
+      </div>
+    </div>
+
+    <figure class="figure-wide" style="margin-top: 22px;">
+      <img src="assets/qual_comparison.png" data-zoom="Synchronized keyframes across the three closed-loop comparison routes (front camera above BEV object memory)." alt="Synchronized keyframes comparing no-memory baseline and MEMO-Drive on Routes 17563, 2554, and 26406">
+      <figcaption>
+        <strong>Synchronized keyframes across all three routes</strong> (click to zoom). Blue boxes indicate currently detected tracks (&nu;&nbsp;=&nbsp;1); dashed orange boxes indicate extrapolated blind-spot or occluded tracks (&nu;&nbsp;=&nbsp;0).
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- Method & Architecture -->
+  <section id="method">
+    <h2>Method</h2>
+    <figure class="figure-wide figure-teaser">
+      <img src="assets/overview.png" data-zoom="MEMO-Drive architecture: two-level object memory (StreamPETR query memory + world-frame Kalman track memory) fused into FastVLM-0.5B as object tokens." alt="Overview of MEMO-Drive architecture">
+      <figcaption>
+        <strong>Overview of MEMO-Drive.</strong> Separate policy and perception encoders process the current front-camera image.
+        A streaming 3D detector maintains query-level memory across recent frames and feeds a world-frame Kalman tracker.
+        Each confirmed track becomes one object token preceding the 30 action queries in the FastVLM-0.5B language model context.
+        Waypoint heads predict path and speed waypoints for PID control, while a training-only relation head supervises <em>ignore / follow / yield</em> per object token.
+      </figcaption>
+    </figure>
+
+    <h3>Key Design Choices</h3>
+    <ul class="highlights">
+      <li><strong>Two-level object-level perceptual memory.</strong> A StreamPETR-style detector retains implicit query memory over recent 4&thinsp;Hz frames for cross-frame association and velocity estimation, while an explicit world-frame constant-velocity Kalman tracker maintains persistent object states and coasts occluded or out-of-view vehicles for up to 2&thinsp;s.</li>
+      <li><strong>Explicit visibility and freshness fields.</strong> Every object token encodes pose, heading, velocity, size, class, plus three temporal trust fields: current visibility (&nu;), time since last observation (&tau;<sub>u</sub>), and track age (&tau;<sub>a</sub>), letting the policy distinguish live detections from motion extrapolations.</li>
+      <li><strong>Compact token interface with relation supervision.</strong> At most 32 object tokens sit alongside 98 visual tokens and 30 action queries in Qwen2-0.5B (adding only 0.47M parameters and 0.9&thinsp;ms to the policy). An auxiliary 3-class relation head (<em>ignore / follow / yield</em>) directly supervises memory utilization and reaches 98.3% validation accuracy.</li>
+      <li><strong>Perception-aligned training.</strong> The policy is first trained on ground-truth memory and then fine-tuned on offline memory banks produced by the deployment detector at the exact same 4&thinsp;Hz update rate, matching training and test-time perception error distributions.</li>
+    </ul>
+  </section>
+
+  <!-- Object-Level Masking Attribution -->
+  <section id="attribution">
+    <h2>Why Object Tokens Beat Raw Multi-Frame Images</h2>
+    <figure class="figure-wide figure-teaser">
+      <img src="assets/object_attribution.png" data-zoom="Matched object-level memory masking: removing the same yielding vehicle causes MEMO-Drive to accelerate (+2.69 and +0.82 m/s), whereas a 4-frame visual-history policy barely responds." alt="Object-level memory masking comparing 4-frame FastVLM baseline and MEMO-Drive on yielding interactions">
+      <figcaption>
+        <strong>Matched object-level masking on yielding interactions</strong> (click to zoom).
+        Keeping the current frame (<strong>Now</strong>) unchanged, we remove the <em>same</em> yielding vehicle from each policy's memory: all visual tokens covering its projected 3D box across three past frames (orange) in a 4-frame FastVLM baseline, versus its single object token (blue) in MEMO-Drive.
+        Removing the vehicle causes MEMO-Drive to accelerate (+2.69 and +0.82&thinsp;m/s), whereas the 4-frame policy barely responds (&minus;0.01 and 0.00&thinsp;m/s).
+        In closed-loop Bench2Drive evaluation, the 4-frame baseline drops to <strong>87.11 DS</strong> (58.0 collisions), trailing even the no-memory control (89.58 DS) and MEMO-Drive (92.61 DS).
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- Quantitative Results -->
+  <section id="results">
+    <h2>Quantitative Results</h2>
+    <div class="tab-row" id="resultTabs" role="tablist" aria-label="Benchmark tables">
+      <button type="button" class="tab-btn active" data-pane="pane-b2d" role="tab" aria-selected="true">Bench2Drive SOTA</button>
+      <button type="button" class="tab-btn" data-pane="pane-gen" role="tab" aria-selected="false">Longest6 v2 &amp; Fail2Drive</button>
+      <button type="button" class="tab-btn" data-pane="pane-speed" role="tab" aria-selected="false">Speed &amp; Size</button>
+      <button type="button" class="tab-btn" data-pane="pane-abl" role="tab" aria-selected="false">Ablations (GT &amp; Sensor)</button>
+    </div>
+
+    <!-- Pane 1: Bench2Drive -->
+    <div class="results-pane active" id="pane-b2d">
+      <p class="table-note">
+        Closed-loop results on <strong>Bench2Drive</strong> (220 routes). Sensors: C&nbsp;=&nbsp;single front camera, MC&nbsp;=&nbsp;multi-view cameras, L&nbsp;=&nbsp;LiDAR.
+        <sup>*</sup>Means over multiple runs/seeds; <sup>&dagger;</sup>Comfortness measured in an additional run of the same checkpoint with ego-dynamics logging enabled.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Venue</th>
+              <th>Sensors</th>
+              <th>DS &uarr;</th>
+              <th>SR (%) &uarr;</th>
+              <th>Eff. &uarr;</th>
+              <th>Comf. &uarr;</th>
+              <th>Merg.</th>
+              <th>Overt.</th>
+              <th>E.Brake</th>
+              <th>GiveWay</th>
+              <th>T.Sign</th>
+              <th>Mean &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>SimLingo<sup>*</sup></td><td>CVPR'25</td><td>C</td><td>85.07</td><td>67.27</td><td><strong>259.23</strong></td><td>33.67</td><td>54.01</td><td>57.04</td><td>88.33</td><td>53.33</td><td>82.45</td><td>67.03</td></tr>
+            <tr><td>AutoMoT</td><td>arXiv'26</td><td>MC+L</td><td>87.34</td><td>70.00</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td></tr>
+            <tr><td>BridgeDrive<sup>*</sup></td><td>ICLR'26</td><td>C+L</td><td>87.99</td><td>74.99</td><td>236.49</td><td>20.98</td><td>69.92</td><td>66.67</td><td>90.00</td><td>50.00</td><td><strong>89.47</strong></td><td>73.15</td></tr>
+            <tr><td>BevAD-M<sup>*</sup></td><td>CVPR-F'26</td><td>MC</td><td>88.11</td><td>72.73</td><td>--</td><td>--</td><td><strong>71.67</strong></td><td>74.07</td><td>75.56</td><td>76.67</td><td>75.44</td><td>74.68</td></tr>
+            <tr><td>DynVLA</td><td>arXiv'26</td><td>C</td><td>88.34</td><td>72.73</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>72.23</td></tr>
+            <tr><td>AutoMoT+</td><td>arXiv'26</td><td>MC+L</td><td>89.42</td><td>74.09</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td></tr>
+            <tr><td>AnchorVLA</td><td>arXiv'26</td><td>C</td><td>89.92</td><td><strong>77.28</strong></td><td>251.14</td><td>28.94</td><td>65.00</td><td>81.11</td><td>90.00</td><td>50.00</td><td>85.00</td><td>74.22</td></tr>
+            <tr><td>BLUE<sup>*</sup></td><td>EMNLP'26</td><td>C</td><td>90.58</td><td>76.18</td><td>--</td><td>--</td><td>61.44</td><td>80.00</td><td>93.27</td><td>50.00</td><td>84.74</td><td>73.89</td></tr>
+            <tr><td>SteerVLA</td><td>arXiv'26</td><td>C</td><td>90.71</td><td>73.64</td><td>--</td><td>--</td><td>56.25</td><td>84.44</td><td>81.67</td><td>60.00</td><td>81.05</td><td>72.68</td></tr>
+            <tr><td>FIVE-VLA<sup>*</sup></td><td>arXiv'26</td><td>C</td><td>90.95</td><td>77.27</td><td>255.07</td><td>28.54</td><td>60.00</td><td>83.70</td><td>87.78</td><td>76.67</td><td>85.61</td><td>78.75</td></tr>
+            <tr><td>LinkVLA</td><td>arXiv'26</td><td>C</td><td>91.01</td><td>74.55</td><td>255.84</td><td><strong>34.62</strong></td><td>60.00</td><td>80.00</td><td><strong>93.33</strong></td><td>50.00</td><td>83.68</td><td>73.40</td></tr>
+            <tr class="ours"><td>MEMO-Drive (ours)</td><td>--</td><td>C</td><td><strong>92.61</strong></td><td>76.36</td><td>251.52</td><td>34.23<sup>&dagger;</sup></td><td>53.75</td><td><strong>86.67</strong></td><td>88.33</td><td><strong>90.00</strong></td><td>85.26</td><td><strong>80.80</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pane 2: Generalization -->
+    <div class="results-pane" id="pane-gen">
+      <p class="table-note">
+        Zero-shot evaluation without retraining on <strong>Longest6&nbsp;v2</strong> (36 routes, 1&ndash;2&thinsp;km) and <strong>Fail2Drive</strong> (200 routes in Town&nbsp;13; HM&nbsp;=&nbsp;harmonic mean of DS and SR).
+        <sup>&dagger;</sup>50&thinsp;m route-point spacing as in Bench2Drive (with the official 200&thinsp;m spacing, MEMO-Drive obtains 33 DS and 71 RC).
+      </p>
+      <div class="table-wrap">
+        <table style="max-width: 680px;">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Sensors</th>
+              <th>Longest6 v2 DS &uarr;</th>
+              <th>Longest6 v2 RC &uarr;</th>
+              <th>Fail2Drive ID HM &uarr;</th>
+              <th>Fail2Drive Gen. HM &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>SimLingo</td><td>C</td><td>22</td><td>70</td><td>80.9</td><td>62.2</td></tr>
+            <tr><td>CriticVLA</td><td>C</td><td>34</td><td>66</td><td>--</td><td>--</td></tr>
+            <tr><td>BLUE</td><td>C</td><td>36</td><td>84</td><td>84.8</td><td>65.6</td></tr>
+            <tr><td>FIVE-VLA</td><td>C</td><td>--</td><td>--</td><td>84.8</td><td>71.9</td></tr>
+            <tr><td>HiP-AD</td><td>MC</td><td>7</td><td>56</td><td>72.4</td><td>61.5</td></tr>
+            <tr><td>BevAD-M</td><td>MC</td><td>--</td><td>--</td><td>85.3</td><td>74.9</td></tr>
+            <tr class="ours"><td>MEMO-Drive (ours)</td><td>C</td><td>38<sup>&dagger;</sup></td><td>86<sup>&dagger;</sup></td><td><strong>86.6</strong></td><td>68.7</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pane 3: Speed & Size -->
+    <div class="results-pane" id="pane-speed">
+      <p class="table-note">
+        Model parameter count and inference latency per control step.
+        MEMO-Drive runs its policy at 20&thinsp;Hz (19.1&thinsp;ms) and detector + tracker at 4&thinsp;Hz (16.7&thinsp;ms every 5th step), averaging <strong>22.4&thinsp;ms</strong> per step (33&thinsp;FPS end-to-end).
+      </p>
+      <div class="table-wrap">
+        <table style="max-width: 740px;">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Backbone</th>
+              <th>Params</th>
+              <th>Latency (ms) &darr;</th>
+              <th>GPU</th>
+              <th>Bench2Drive DS &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>SimLingo</td><td>InternVL2-1B</td><td>1B</td><td>125</td><td>A100</td><td>85.07</td></tr>
+            <tr><td>AutoMoT</td><td>Qwen3-VL-4B</td><td>5.6B<sup>&dagger;</sup></td><td>37<sup>&P;</sup></td><td>RTX 5090</td><td>87.34</td></tr>
+            <tr><td>BridgeDrive</td><td>TransFuser++</td><td>--</td><td>100</td><td>--</td><td>87.99</td></tr>
+            <tr><td>BevAD-M</td><td>RADIO (BEV)</td><td>--</td><td>238</td><td>RTX 8000</td><td>88.11</td></tr>
+            <tr><td>DynVLA</td><td>Emu3</td><td>--</td><td>370</td><td>H800</td><td>88.34</td></tr>
+            <tr><td>BLUE</td><td>InternVL2-1B</td><td>1B<sup>&dagger;</sup></td><td>550</td><td>--</td><td>90.58</td></tr>
+            <tr><td>SteerVLA</td><td>2&times; InternVL2-1B</td><td>2B<sup>&dagger;</sup></td><td>2510</td><td>L40</td><td>90.71</td></tr>
+            <tr><td>FIVE-VLA</td><td>FastVLM-0.5B</td><td>641M</td><td>33</td><td>A100</td><td>90.95</td></tr>
+            <tr><td>LinkVLA</td><td>InternVL2-1B</td><td>1B<sup>&dagger;</sup></td><td>48</td><td>H20</td><td>91.01</td></tr>
+            <tr class="ours"><td>MEMO-Drive (ours)</td><td>FastVLM-0.5B</td><td>756M</td><td><strong>22</strong></td><td>RTX PRO 6000</td><td><strong>92.61</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pane 4: Ablations -->
+    <div class="results-pane" id="pane-abl">
+      <p class="table-note">
+        Ablations on Bench2Drive-220 separating memory content, horizon, noise robustness, and supervision under ground-truth memory (left) and real detector + tracker sensor memory (right).
+      </p>
+      <div class="two-col-tables">
+        <div class="table-card">
+          <h3>Ground-Truth Memory Ablations</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Setting</th><th>DS</th><th>SR</th><th>&Delta;DS</th></tr>
+              </thead>
+              <tbody>
+                <tr class="ours"><td>Full model (GT)</td><td><strong>92.14</strong></td><td><strong>76.82</strong></td><td>--</td></tr>
+                <tr class="group-row"><td colspan="4">Memory content</td></tr>
+                <tr><td class="indent">no memory (single frame)</td><td>90.18</td><td>72.27</td><td class="delta-neg">&minus;1.96</td></tr>
+                <tr><td class="indent">visible boxes only</td><td>88.79</td><td>68.64</td><td class="delta-neg">&minus;3.35</td></tr>
+                <tr><td class="indent">no out-of-view objects<sup>&dagger;</sup></td><td>90.86</td><td>74.09</td><td class="delta-neg">&minus;1.28</td></tr>
+                <tr class="group-row"><td colspan="4">Memory horizon T<sub>max</sub></td></tr>
+                <tr><td class="indent">1&thinsp;s<sup>&dagger;</sup></td><td>91.93</td><td>75.91</td><td class="delta-neg">&minus;0.21</td></tr>
+                <tr><td class="indent">2&thinsp;s</td><td>91.98</td><td>76.36</td><td class="delta-neg">&minus;0.16</td></tr>
+                <tr><td class="indent">5&thinsp;s</td><td>92.06</td><td>76.82</td><td class="delta-neg">&minus;0.08</td></tr>
+                <tr class="group-row"><td colspan="4">Noise on the memory<sup>&dagger;</sup></td></tr>
+                <tr><td class="indent">realistic (~0.5&thinsp;m)</td><td>91.70</td><td>74.09</td><td class="delta-neg">&minus;0.44</td></tr>
+                <tr><td class="indent">harsh (~2&times; errors)</td><td>90.79</td><td>73.18</td><td class="delta-neg">&minus;1.35</td></tr>
+                <tr class="group-row"><td colspan="4">Relation supervision</td></tr>
+                <tr><td class="indent">without (&lambda; = 0)</td><td>91.56</td><td>72.73</td><td class="delta-neg">&minus;0.58</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <h3>Sensor Memory Ablations (Retrained)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Setting</th><th>DS</th><th>SR</th><th>&Delta;DS</th></tr>
+              </thead>
+              <tbody>
+                <tr class="ours"><td>Full model (Tab. 1)</td><td><strong>92.61</strong></td><td><strong>76.36</strong></td><td>--</td></tr>
+                <tr><td>no memory</td><td>89.58</td><td>67.88</td><td class="delta-neg">&minus;3.03</td></tr>
+                <tr><td>4 past frames instead of objects</td><td>87.11</td><td>67.42</td><td class="delta-neg">&minus;5.50</td></tr>
+                <tr><td>observed objects only</td><td>90.89</td><td>72.73</td><td class="delta-neg">&minus;1.72</td></tr>
+                <tr><td>without &nu;, &tau;<sub>u</sub>, &tau;<sub>a</sub></td><td>89.80</td><td>71.21</td><td class="delta-neg">&minus;2.81</td></tr>
+                <tr><td>without L<sub>rel</sub> (&lambda; = 0)</td><td>89.76</td><td>71.06</td><td class="delta-neg">&minus;2.85</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note" style="margin-top: 8px; text-align: left;">
+            Each ablated sensor-memory variant is retrained under the same schedule and averaged over 3 closed-loop evaluations.
+            Replacing object tokens with 4 past frames increases vehicle collisions from 39.7 (no memory) to 58.0 per evaluation.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BibTeX -->
+  <section id="bibtex">
+    <h2>BibTeX</h2>
+    <div class="bibtex-wrap">
+      <button type="button" class="copy-btn" id="copyBibBtn">Copy</button>
+      <pre class="bibtex" id="bibText">@article{ning2026memodrive,
+  title   = {MEMO-Drive: Object-Level Perceptual Memory for Vision-Language-Action Driving},
+  author  = {Ning, Yiqun and Shen, Ao and Zhang, Evan and He, Chenhang},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+    </div>
+  </section>
+
+</main>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged figure">
+  <div class="lightbox-panel" id="lightboxPanel">
+    <img id="lightboxImg" src="" alt="">
+    <p class="lightbox-caption" id="lightboxCaption"></p>
+  </div>
+</div>
+
+<footer class="container">
+  &copy; 2026 <a href="/">Yiqun Ning</a> &middot; Built for GitHub Pages.
+</footer>
+
+<script>
+(function () {
+  // ---- Video case switcher ----
+  var CASES = [
+    {
+      src: 'assets/videos/case1_route17563_lane_change.mp4',
+      poster: 'assets/videos/case1_poster.jpg',
+      desc: '<strong>Sequential Lane Change (Route 17563):</strong> An overtaking SUV leaves the left edge of the front camera view. Without memory, the baseline initiates a left lane change and sideswipes the SUV at 7.9\u2009s. MEMO-Drive retains the SUV as an extrapolated track (\u03bd = 0, unseen 1.25\u2009s), assigns high <em>yield</em> probability (0.89), slows to let it pass, and completes the lane change cleanly.',
+      pills: [
+        { cls: 'pill-bad', text: 'Baseline: 60.0 DS (Collision)' },
+        { cls: 'pill-good', text: 'MEMO-Drive: 100.0 DS (Safe)' }
+      ]
+    },
+    {
+      src: 'assets/videos/case2_route2554_parked_obstacle.mp4',
+      poster: 'assets/videos/case2_poster.jpg',
+      desc: '<strong>Parked Obstacle (Route 2554):</strong> With a parked car ahead and an SUV approaching in the left lane, the baseline accelerates to 17.8\u2009m/s and strikes the SUV while steering around the obstacle. MEMO-Drive tracks the adjacent SUV at 8.0\u2009m/s with <em>yield</em> (0.88), brakes early behind the parked car, and passes only after the lane clears.',
+      pills: [
+        { cls: 'pill-bad', text: 'Baseline: 36.0 DS (Collision)' },
+        { cls: 'pill-good', text: 'MEMO-Drive: 100.0 DS (Safe)' }
+      ]
+    },
+    {
+      src: 'assets/videos/case3_route26406_hard_brake.mp4',
+      poster: 'assets/videos/case3_poster.jpg',
+      desc: '<strong>Hard Brake Route (Route 26406):</strong> When the lead vehicle brakes abruptly to a halt on a multi-lane highway, the no-memory baseline lacks explicit velocity estimates, delays braking, and rear-ends the stopped car at 7.2\u2009m/s. MEMO-Drive tracks the lead vehicle continuously (<em>follow / yield</em>), brakes early, and halts 6.9\u2009m clear behind it.',
+      pills: [
+        { cls: 'pill-bad', text: 'Baseline: 60.0 DS (Collision)' },
+        { cls: 'pill-good', text: 'MEMO-Drive: 100.0 DS (Safe)' }
+      ]
+    }
+  ];
+
+  var videoTabs = document.getElementById('videoTabs');
+  var caseVideo = document.getElementById('caseVideo');
+  var caseVideoSrc = document.getElementById('caseVideoSrc');
+  var caseDesc = document.getElementById('caseDesc');
+  var casePills = document.getElementById('casePills');
+
+  videoTabs.addEventListener('click', function (e) {
+    var btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    var idx = Number(btn.dataset.case);
+    var c = CASES[idx];
+    if (!c) return;
+    videoTabs.querySelectorAll('.tab-btn').forEach(function (b) {
+      var active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    caseVideo.pause();
+    caseVideo.poster = c.poster;
+    caseVideoSrc.src = c.src;
+    caseVideo.load();
+    caseDesc.innerHTML = c.desc;
+    casePills.innerHTML = c.pills.map(function (p) {
+      return '<span class="pill ' + p.cls + '">' + p.text + '</span>';
+    }).join('');
+  });
+
+  // ---- Benchmark table tabs ----
+  var resultTabs = document.getElementById('resultTabs');
+  resultTabs.addEventListener('click', function (e) {
+    var btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    var paneId = btn.dataset.pane;
+    resultTabs.querySelectorAll('.tab-btn').forEach(function (b) {
+      var active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.results-pane').forEach(function (p) {
+      p.classList.toggle('active', p.id === paneId);
+    });
+  });
+
+  // ---- Lightbox ----
+  var lightbox = document.getElementById('lightbox');
+  var lightboxImg = document.getElementById('lightboxImg');
+  var lightboxCaption = document.getElementById('lightboxCaption');
+
+  document.querySelectorAll('figure img[data-zoom]').forEach(function (img) {
+    img.addEventListener('click', function () {
+      lightboxImg.src = img.src;
+      lightboxImg.alt = img.alt;
+      lightboxCaption.textContent = img.dataset.zoom || img.alt || '';
+      lightbox.classList.add('open');
+    });
+  });
+
+  lightbox.addEventListener('click', function (e) {
+    if (e.target === lightbox) lightbox.classList.remove('open');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') lightbox.classList.remove('open');
+  });
+
+  // ---- Copy BibTeX ----
+  var copyBtn = document.getElementById('copyBibBtn');
+  var bibText = document.getElementById('bibText');
+  copyBtn.addEventListener('click', function () {
+    navigator.clipboard.writeText(bibText.textContent).then(function () {
+      copyBtn.textContent = 'Copied!';
+      setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600);
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
