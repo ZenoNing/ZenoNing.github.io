@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MEMO-Drive: Object-Level Perceptual Memory for Vision-Language-Action Driving</title>
-  <meta name="description" content="MEMO-Drive is a single-camera Vision-Language-Action driving policy with explicit 3D object-level perceptual memory, achieving 92.61 DS on Bench2Drive at 22.4 ms per control step.">
+  <meta name="description" content="MEMO-Drive is a single-camera Vision-Language-Action driving policy with explicit 3D object-level perceptual memory, achieving 92.64 DS on Bench2Drive at 22.4 ms per control step.">
   <style>
     :root {
       --text: #1f2328;
@@ -613,7 +613,7 @@
     <sup>1</sup>&nbsp;<a href="https://www.polyu.edu.hk/comp/">Department of Computing, The Hong Kong Polytechnic University, Hong Kong</a><br>
     <sup>2</sup>&nbsp;The School of Control Science and Engineering, Shandong University, China
   </p>
-  <p class="note"><sup>&dagger;</sup> Corresponding author &middot; {zeno.ning, ocean.shen}@connect.polyu.hk, chenhang.he@polyu.edu.hk</p>
+  <p class="note"><sup>&dagger;</sup> Corresponding author &middot; {zeno.ning, ocean.shen}@connect.polyu.hk, 202620958@mail.sdu.edu.cn, chenhang.he@polyu.edu.hk</p>
   <nav class="links" aria-label="Project links">
     <span class="btn btn-paper btn-disabled" title="Paper link coming soon">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L18.5 7H15zM8 13h8v1.5H8V13zm0 3.5h8V18H8v-1.5zm0-7h4V11H8V9.5z"/></svg>
@@ -654,14 +654,14 @@
 
     <div class="metrics-strip">
       <div class="metric-card">
-        <div class="metric-val">92.61</div>
+        <div class="metric-val">92.64</div>
         <div class="metric-label">Bench2Drive DS</div>
         <div class="metric-sub">#1 overall &middot; single front camera</div>
       </div>
       <div class="metric-card">
-        <div class="metric-val">80.80%</div>
+        <div class="metric-val">74.22%</div>
         <div class="metric-label">Multi-Ability Mean</div>
-        <div class="metric-sub">Give Way 90.0% &middot; Overtaking 86.7%</div>
+        <div class="metric-sub">Traffic Sign 90.4% &middot; Emerg. Brake 91.7%</div>
       </div>
       <div class="metric-card">
         <div class="metric-val">22.4 ms</div>
@@ -671,7 +671,7 @@
       <div class="metric-card">
         <div class="metric-val">&le;32</div>
         <div class="metric-label">Object Tokens</div>
-        <div class="metric-sub">+5.50 DS vs. 4-frame pixel history</div>
+        <div class="metric-sub">+5.53 DS vs. 4-frame pixel history</div>
       </div>
     </div>
   </section>
@@ -688,7 +688,7 @@
       Each entry becomes one token encoding the object's pose, velocity, size, visibility, time since last observation, and track age.
       Object tokens share the language-model context with image tokens and the navigation command, while a per-object relation head predicts <em>ignore</em>, <em>follow</em>, or <em>yield</em> to supervise memory use.
       The memory module and the policy are trained in two stages, and training and deployment use the same detector and update rate to ensure a consistent memory error distribution.
-      With a single front camera, MEMO-Drive reaches a driving score of <strong>92.61</strong> and a success rate of <strong>76.36%</strong> on the 220 closed-loop routes of Bench2Drive.
+      With a single front camera, MEMO-Drive reaches a driving score of <strong>92.64</strong> and a success rate of <strong>75.91%</strong>, averaged over three runs on the 220 closed-loop routes of Bench2Drive.
       Without retraining, it achieves harmonic-mean scores of <strong>86.6</strong> and <strong>68.7</strong> on Fail2Drive's in-distribution and generalization routes, and <strong>38 DS / 86% RC</strong> on Longest6&nbsp;v2.
     </p>
   </section>
@@ -754,16 +754,18 @@
     </ul>
   </section>
 
-  <!-- Object-Level Masking Attribution -->
+  <!-- Object-Level Attribution -->
   <section id="attribution">
     <h2>Why Object Tokens Beat Raw Multi-Frame Images</h2>
     <figure class="figure-wide figure-teaser">
-      <img src="assets/object_attribution.png" data-zoom="Matched object-level memory masking: removing the same yielding vehicle causes MEMO-Drive to accelerate (+2.69 and +0.82 m/s), whereas a 4-frame visual-history policy barely responds." alt="Object-level memory masking comparing 4-frame FastVLM baseline and MEMO-Drive on yielding interactions">
+      <img src="assets/object_attribution.png" data-zoom="Target-speed attribution on Bench2Drive route 2534. The 4-frame policy speeds up and hits the left-lane car (T9); MEMO-Drive brakes and lets it pass. T9 receives 58.2% of the attribution among nine tracked objects." alt="Attribution heatmaps of a 4-frame policy and MEMO-Drive on the same scene, with validation ranking accuracy">
       <figcaption>
-        <strong>Matched object-level masking on yielding interactions</strong> (click to zoom).
-        Keeping the current frame (<strong>Now</strong>) unchanged, we remove the <em>same</em> yielding vehicle from each policy's memory: all visual tokens covering its projected 3D box across three past frames (orange) in a 4-frame FastVLM baseline, versus its single object token (blue) in MEMO-Drive.
-        Removing the vehicle causes MEMO-Drive to accelerate (+2.69 and +0.82&thinsp;m/s), whereas the 4-frame policy barely responds (&minus;0.01 and 0.00&thinsp;m/s).
-        In closed-loop Bench2Drive evaluation, the 4-frame baseline drops to <strong>87.11 DS</strong> (58.0 collisions), trailing even the no-memory control (89.58 DS) and MEMO-Drive (92.61 DS).
+        <strong>Which car matters for braking?</strong> (click to zoom)
+        On Bench2Drive route 2534, a blocked lane forces a merge. The 4-frame policy hits the left-lane car (T9); MEMO-Drive brakes and lets it pass.
+        Heatmaps show target-speed attribution (Grad&times;Attn averaged over all 24 layers) on image patches (warm) and on tracked objects projected into the view (cool), each scaled to its own maximum. The bright top-left patch is an attention sink.
+        T9 receives <strong>58.2%</strong> of the attribution among nine tracks.
+        On SimLingo validation frames that require yielding, a <em>yield</em> object ranks first in <strong>84.0%</strong> of frames for MEMO-Drive and 27.8% for the 4-frame policy.
+        In closed-loop Bench2Drive evaluation, the 4-frame baseline drops to <strong>87.11 DS</strong> (58.0 collisions), trailing even the no-memory control (89.58 DS) and MEMO-Drive (92.64 DS).
       </figcaption>
     </figure>
   </section>
@@ -782,7 +784,7 @@
     <div class="results-pane active" id="pane-b2d">
       <p class="table-note">
         Closed-loop results on <strong>Bench2Drive</strong> (220 routes). Sensors: C&nbsp;=&nbsp;single front camera, MC&nbsp;=&nbsp;multi-view cameras, L&nbsp;=&nbsp;LiDAR.
-        <sup>*</sup>Means over multiple runs/seeds; <sup>&dagger;</sup>Comfortness measured in an additional run of the same checkpoint with ego-dynamics logging enabled.
+        <sup>*</sup>Means over multiple runs/seeds; MEMO-Drive averages three runs of one checkpoint.
       </p>
       <div class="table-wrap">
         <table>
@@ -806,16 +808,16 @@
           <tbody>
             <tr><td>SimLingo<sup>*</sup></td><td>CVPR'25</td><td>C</td><td>85.07</td><td>67.27</td><td><strong>259.23</strong></td><td>33.67</td><td>54.01</td><td>57.04</td><td>88.33</td><td>53.33</td><td>82.45</td><td>67.03</td></tr>
             <tr><td>AutoMoT</td><td>arXiv'26</td><td>MC+L</td><td>87.34</td><td>70.00</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td></tr>
-            <tr><td>BridgeDrive<sup>*</sup></td><td>ICLR'26</td><td>C+L</td><td>87.99</td><td>74.99</td><td>236.49</td><td>20.98</td><td>69.92</td><td>66.67</td><td>90.00</td><td>50.00</td><td><strong>89.47</strong></td><td>73.15</td></tr>
-            <tr><td>BevAD-M<sup>*</sup></td><td>CVPR-F'26</td><td>MC</td><td>88.11</td><td>72.73</td><td>--</td><td>--</td><td><strong>71.67</strong></td><td>74.07</td><td>75.56</td><td>76.67</td><td>75.44</td><td>74.68</td></tr>
+            <tr><td>BridgeDrive<sup>*</sup></td><td>ICLR'26</td><td>C+L</td><td>87.99</td><td>74.99</td><td>236.49</td><td>20.98</td><td>69.92</td><td>66.67</td><td>90.00</td><td>50.00</td><td>89.47</td><td>73.15</td></tr>
+            <tr><td>BevAD-M<sup>*</sup></td><td>CVPR-F'26</td><td>MC</td><td>88.11</td><td>72.73</td><td>--</td><td>--</td><td><strong>71.67</strong></td><td>74.07</td><td>75.56</td><td><strong>76.67</strong></td><td>75.44</td><td>74.68</td></tr>
             <tr><td>DynVLA</td><td>arXiv'26</td><td>C</td><td>88.34</td><td>72.73</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>72.23</td></tr>
             <tr><td>AutoMoT+</td><td>arXiv'26</td><td>MC+L</td><td>89.42</td><td>74.09</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td></tr>
             <tr><td>AnchorVLA</td><td>arXiv'26</td><td>C</td><td>89.92</td><td><strong>77.28</strong></td><td>251.14</td><td>28.94</td><td>65.00</td><td>81.11</td><td>90.00</td><td>50.00</td><td>85.00</td><td>74.22</td></tr>
             <tr><td>BLUE<sup>*</sup></td><td>EMNLP'26</td><td>C</td><td>90.58</td><td>76.18</td><td>--</td><td>--</td><td>61.44</td><td>80.00</td><td>93.27</td><td>50.00</td><td>84.74</td><td>73.89</td></tr>
-            <tr><td>SteerVLA</td><td>arXiv'26</td><td>C</td><td>90.71</td><td>73.64</td><td>--</td><td>--</td><td>56.25</td><td>84.44</td><td>81.67</td><td>60.00</td><td>81.05</td><td>72.68</td></tr>
-            <tr><td>FIVE-VLA<sup>*</sup></td><td>arXiv'26</td><td>C</td><td>90.95</td><td>77.27</td><td>255.07</td><td>28.54</td><td>60.00</td><td>83.70</td><td>87.78</td><td>76.67</td><td>85.61</td><td>78.75</td></tr>
-            <tr><td>LinkVLA</td><td>arXiv'26</td><td>C</td><td>91.01</td><td>74.55</td><td>255.84</td><td><strong>34.62</strong></td><td>60.00</td><td>80.00</td><td><strong>93.33</strong></td><td>50.00</td><td>83.68</td><td>73.40</td></tr>
-            <tr class="ours"><td>MEMO-Drive (ours)</td><td>--</td><td>C</td><td><strong>92.61</strong></td><td>76.36</td><td>251.52</td><td>34.23<sup>&dagger;</sup></td><td>53.75</td><td><strong>86.67</strong></td><td>88.33</td><td><strong>90.00</strong></td><td>85.26</td><td><strong>80.80</strong></td></tr>
+            <tr><td>SteerVLA</td><td>arXiv'26</td><td>C</td><td>90.71</td><td>73.64</td><td>--</td><td>--</td><td>56.25</td><td><strong>84.44</strong></td><td>81.67</td><td>60.00</td><td>81.05</td><td>72.68</td></tr>
+            <tr><td>FIVE-VLA<sup>*</sup></td><td>arXiv'26</td><td>C</td><td>90.95</td><td>77.27</td><td>255.07</td><td>28.54</td><td>60.00</td><td>83.70</td><td>87.78</td><td><strong>76.67</strong></td><td>85.61</td><td><strong>78.75</strong></td></tr>
+            <tr><td>LinkVLA</td><td>arXiv'26</td><td>C</td><td>91.01</td><td>74.55</td><td>255.84</td><td>34.62</td><td>60.00</td><td>80.00</td><td><strong>93.33</strong></td><td>50.00</td><td>83.68</td><td>73.40</td></tr>
+            <tr class="ours"><td>MEMO-Drive<sup>*</sup> (ours)</td><td>--</td><td>C</td><td><strong>92.64</strong></td><td>75.91</td><td>256.84</td><td><strong>36.70</strong></td><td>58.33</td><td>80.74</td><td>91.67</td><td>50.00</td><td><strong>90.35</strong></td><td>74.22</td></tr>
           </tbody>
         </table>
       </div>
@@ -880,7 +882,7 @@
             <tr><td>SteerVLA</td><td>2&times; InternVL2-1B</td><td>2B<sup>&dagger;</sup></td><td>2510</td><td>L40</td><td>90.71</td></tr>
             <tr><td>FIVE-VLA</td><td>FastVLM-0.5B</td><td>641M</td><td>33</td><td>A100</td><td>90.95</td></tr>
             <tr><td>LinkVLA</td><td>InternVL2-1B</td><td>1B<sup>&dagger;</sup></td><td>48</td><td>H20</td><td>91.01</td></tr>
-            <tr class="ours"><td>MEMO-Drive (ours)</td><td>FastVLM-0.5B</td><td>756M</td><td><strong>22</strong></td><td>RTX PRO 6000</td><td><strong>92.61</strong></td></tr>
+            <tr class="ours"><td>MEMO-Drive (ours)</td><td>FastVLM-0.5B</td><td>756M</td><td><strong>22</strong></td><td>RTX PRO 6000</td><td><strong>92.64</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -927,17 +929,17 @@
                 <tr><th>Setting</th><th>DS</th><th>SR</th><th>&Delta;DS</th></tr>
               </thead>
               <tbody>
-                <tr class="ours"><td>Full model (Tab. 1)</td><td><strong>92.61</strong></td><td><strong>76.36</strong></td><td>--</td></tr>
-                <tr><td>no memory</td><td>89.58</td><td>67.88</td><td class="delta-neg">&minus;3.03</td></tr>
-                <tr><td>4 past frames instead of objects</td><td>87.11</td><td>67.42</td><td class="delta-neg">&minus;5.50</td></tr>
-                <tr><td>observed objects only</td><td>90.89</td><td>72.73</td><td class="delta-neg">&minus;1.72</td></tr>
-                <tr><td>without &nu;, &tau;<sub>u</sub>, &tau;<sub>a</sub></td><td>89.80</td><td>71.21</td><td class="delta-neg">&minus;2.81</td></tr>
-                <tr><td>without L<sub>rel</sub> (&lambda; = 0)</td><td>89.76</td><td>71.06</td><td class="delta-neg">&minus;2.85</td></tr>
+                <tr class="ours"><td>Full model (Tab. 1)</td><td><strong>92.64</strong></td><td><strong>75.91</strong></td><td>--</td></tr>
+                <tr><td>no memory</td><td>89.58</td><td>67.88</td><td class="delta-neg">&minus;3.06</td></tr>
+                <tr><td>4 past frames instead of objects</td><td>87.11</td><td>67.42</td><td class="delta-neg">&minus;5.53</td></tr>
+                <tr><td>observed objects only</td><td>90.89</td><td>72.73</td><td class="delta-neg">&minus;1.75</td></tr>
+                <tr><td>without &nu;, &tau;<sub>u</sub>, &tau;<sub>a</sub></td><td>89.80</td><td>71.21</td><td class="delta-neg">&minus;2.84</td></tr>
+                <tr><td>without L<sub>rel</sub> (&lambda; = 0)</td><td>89.76</td><td>71.06</td><td class="delta-neg">&minus;2.88</td></tr>
               </tbody>
             </table>
           </div>
           <p class="table-note" style="margin-top: 8px; text-align: left;">
-            Each ablated sensor-memory variant is retrained under the same schedule and averaged over 3 closed-loop evaluations.
+            The full model and each ablated sensor-memory variant are averaged over 3 closed-loop evaluations. Ablated variants are retrained under the same schedule.
             Replacing object tokens with 4 past frames increases vehicle collisions from 39.7 (no memory) to 58.0 per evaluation.
           </p>
         </div>
